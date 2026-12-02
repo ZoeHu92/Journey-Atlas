@@ -38,4 +38,13 @@ setTimeout(fitAll, 400);
 // 离线可用 + 可添加到主屏幕
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* 不影响使用 */ }); });
+  // 新版本接管后刷新一次，拿到最新的网页文件；正在填表时只提示，不打断
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    const busy = !$('#modal').hidden || !$('#dialog').hidden || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
+    if (busy) { toast(TL('新版本已就绪，刷新页面即可使用', 'A new version is ready. Reload the page to use it'), 6000); return; }
+    reloading = true; location.reload();
+  });
 }

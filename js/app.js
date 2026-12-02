@@ -265,6 +265,13 @@ function initMap() {
       <button class="btn sm" data-act="quick-add" data-type="hotels" data-lat="${lat}" data-lng="${lng}">住过的酒店</button></div>`)).openOn(map);
   });
   GEO.onData(() => renderAll());
+  // 底图加载失败时 GEO 会临时换一个，这里同步界面并提示
+  GEO.onFail((from, to) => {
+    buildBase(); drawGraticule(); renderMap(); fillBaseSel();
+    if (currentTab === 'settings') renderView();
+    const nm = k => GEO.options().find(([x]) => x === k)?.[1] || k;
+    toast(TL(`底图「${nm(from)}」加载不出来，已临时换成「${nm(to)}」。可以在地图右上角切换。`, `The "${nm(from)}" base map didn't load, so "${nm(to)}" is used for now. You can switch it at the top right of the map.`), 6000);
+  });
   loadWorld();
 }
 // 切换底图：在线瓦片（街道 / 卫星）或离线矢量
@@ -1320,7 +1327,7 @@ function syncSettingsCard() {
 function mapSettingsCard() {
   return `<div class="card"><h3>${TL('地图', 'Map')}</h3>
     <div class="grid2"><div style="grid-column:1/-1"><label for="baseSel2">${TL('底图', 'Base map')}</label><select id="baseSel2" data-basemap>${GEO.options().map(([k, l]) => `<option value="${k}" ${k === GEO.key() ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div></div>
-    <p class="muted small" style="margin:8px 0 0">${TL('在中国大陆建议用高德地图，海外用 CARTO 或 OpenStreetMap；离线矢量不需要网络。点击地图上的国家、省份或城市（先放大）可以直接标记去过；去过的省份和中国的地级市会在地图上着色。', 'In mainland China use AutoNavi; elsewhere CARTO or OpenStreetMap; the vector map works offline. Click a country, province or city on the map (zoom in first) to mark it visited; visited provinces and Chinese prefecture-level cities are shaded.')}</p></div>`;
+    <p class="muted small" style="margin:8px 0 0">${TL('在中国大陆建议用高德地图，海外用 Esri 浅色或街道地图；离线矢量不需要网络。底图加载失败时会自动临时换成能用的底图。点击地图上的国家、省份或城市（先放大）可以直接标记去过；去过的省份和中国的地级市会在地图上着色。', 'In mainland China use AutoNavi; elsewhere Esri Light or Streets; the vector map works offline. If a base map fails to load, another one is used automatically. Click a country, province or city on the map (zoom in first) to mark it visited; visited provinces and Chinese prefecture-level cities are shaded.')}</p></div>`;
 }
 function viewSettings() {
   const s = db.settings;
@@ -1388,7 +1395,7 @@ function viewHelpEN() {
     <div class="card"><h3>FAQ</h3><ul>
       <li><b>Can it look up details from a booking reference?</b> No — only the airline or hotel's own system can. The page records the number and links to the official site.</li>
       <li><b>Is AI recognition accurate?</b> Usually, but check dates, flight numbers and booking references before importing.</li>
-      <li><b>Map tiles don't load?</b> Switch the base map in Settings → Map (AutoNavi in mainland China; CARTO / OpenStreetMap elsewhere; vector works offline).</li></ul></div>
+      <li><b>Map tiles don't load?</b> Switch the base map in Settings → Map (AutoNavi in mainland China; Esri Light / Streets elsewhere; vector works offline).</li></ul></div>
     <div class="row">${go('import', 'Go to Import')}${go('members', 'Add a membership card')}${go('settings', 'Settings')}</div></div>`;
 }
 function viewHelp() {
@@ -1429,7 +1436,7 @@ function viewHelp() {
     <div class="card"><h3>常见问题</h3><ul>
       <li><b>能查到航班预订号 / 酒店确认号的详情吗？</b> 不能，这些只能在航司和酒店系统里查询；这里会记下编号并给出官网入口。</li>
       <li><b>AI 识别的内容准吗？</b> 大多数情况下准确，但请在导入前核对日期、航班号和预订号。</li>
-      <li><b>地图底图加载不出来？</b> 在「设置 → 地图」换一个底图：中国大陆用高德，海外用 CARTO / OpenStreetMap，离线矢量不需要网络。</li></ul></div>
+      <li><b>地图底图加载不出来？</b> 在「设置 → 地图」换一个底图：中国大陆用高德，海外用 Esri 浅色 / 街道地图，离线矢量不需要网络。</li></ul></div>
     <div class="row">${go('import', '去导入')}${go('members', '去添加会员卡')}${go('settings', '去设置')}</div></div>`;
 }
 

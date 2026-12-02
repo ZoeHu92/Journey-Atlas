@@ -10,7 +10,7 @@
 
 | | 说明 |
 |---|---|
-| 地图 | 真实底图可选：高德（中国大陆推荐）、CARTO、OpenStreetMap、Esri 卫星图，以及不联网也能用的简洁矢量图。可以放大到街道级别 |
+| 地图 | 真实底图可选：Esri 浅色图（海外默认）、Esri 街道图、高德（中国大陆默认）、OpenStreetMap、Esri 卫星图，都不需要 API Key；还有不联网也能用的简洁矢量图。可以放大到街道级别。某个底图加载失败时会自动临时换成能用的 |
 | 精确到城市 | 世界各国的省 / 州 / 都道府县（Natural Earth），中国到地级市（阿里云 DataV）。去过的省份和城市会在地图上着色；放大后点击地图可以直接标记「去过这个城市」 |
 | 地点搜索 | OpenStreetMap Nominatim 搜索任意地点，自动填好城市、省份、国家和坐标；查不到时可以用 AI 补全 |
 | 外部 AI | 用你自己的 API Key 接入 Claude、DeepSeek、通义千问、Kimi、智谱 GLM、豆包、硅基流动、OpenAI、Gemini、OpenRouter，或本地 Ollama。用来识别预订邮件 / PDF / 截图、批量查坐标、整理会员福利、推荐目的地 |
@@ -116,6 +116,6 @@ vendor/               第三方库（本地化，不依赖外部 CDN）
 - 国家和省级边界：[Natural Earth](https://www.naturalearthdata.com/)（公有领域）
 - 中国地级市边界：[阿里云 DataV.GeoAtlas](https://datav.aliyun.com/portal/school/atlas/area_selector)
 - 地点搜索：[OpenStreetMap Nominatim](https://nominatim.org/)、[Photon](https://photon.komoot.io/)（数据 © OpenStreetMap contributors，ODbL）
-- 底图：高德地图、CARTO、OpenStreetMap、Esri（按各自条款使用）
+- 底图：Esri、高德地图、OpenStreetMap（按各自条款使用）
 - 目的地照片：Wikimedia Commons，作者与许可见 App 内「设置」页底部和 `js/data.js` 中的 `PHOTO_CREDITS`
 - [Leaflet](https://leafletjs.com/)（BSD-2-Clause）、[pdf.js](https://mozilla.github.io/pdf.js/)（Apache-2.0）、[topojson-client](https://github.com/topojson/topojson-client)（ISC）、[Anthropic TypeScript SDK](https://github.com/anthropics/anthropic-sdk-typescript)（Apache-2.0）。许可证文本见 `vendor/` 目录。

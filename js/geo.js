@@ -1,6 +1,6 @@
 'use strict';
 /* 旅迹 · 地图增强
- * - 在线底图：CARTO / OpenStreetMap / 高德 / Esri 卫星，或离线矢量
+ * - 在线底图：Esri 浅色 / 街道 / 卫星、高德、OpenStreetMap（都不需要 API Key），或离线矢量
  * - 坐标系：记录统一用 WGS-84；高德底图在中国境内用 GCJ-02，显示和点选时自动换算
  * - 地点搜索与逆地理编码：OpenStreetMap Nominatim（备用 Photon），不需要 API Key
  * - 省级边界（Natural Earth admin-1，随网页附带）和中国地级市边界（阿里云 DataV.GeoAtlas，按需加载）
@@ -8,15 +8,22 @@
 const GEO = (() => {
   const LS_BASEMAP = 'wanderlog.basemap';
   const OSM_ATTR = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+  const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+  const ESRI_ATTR = 'Tiles © <a href="https://www.esri.com/" target="_blank" rel="noopener">Esri</a> — Esri, HERE, Garmin, © OpenStreetMap contributors, and the GIS user community';
   const BASEMAPS = {
-    carto: { zh: 'CARTO 街道图', en: 'CARTO streets', url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', subdomains: 'abcd', attr: `${OSM_ATTR} © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>`, maxZoom: 19 },
+    // 浅色底图：不需要 API Key；深色模式自动换深灰版
+    light: { zh: '浅色地图（Esri）', en: 'Light (Esri)', url: ESRI + 'Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', dark: ESRI + 'Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', labels: ESRI + 'Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', labelsDark: ESRI + 'Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', attr: ESRI_ATTR, maxZoom: 18, maxNative: 16 },
+    street: { zh: '街道地图（Esri）', en: 'Streets (Esri)', url: ESRI + 'World_Street_Map/MapServer/tile/{z}/{y}/{x}', attr: ESRI_ATTR, maxZoom: 19, dim: true },
     amap: { zh: '高德地图（中国大陆推荐）', en: 'AutoNavi / Amap (best in mainland China)', url: 'https://webrd0{s}.is.autonavi.com/appmaptile?lang={lang}&size=1&scale=1&style=8&x={x}&y={y}&z={z}', subdomains: '1234', attr: '© 高德地图 AutoNavi', gcj: true, maxZoom: 18, minNative: 3, dim: true },
     osm: { zh: 'OpenStreetMap 标准', en: 'OpenStreetMap standard', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attr: OSM_ATTR, maxZoom: 19, dim: true },
-    esri: { zh: '卫星影像（Esri）', en: 'Satellite (Esri)', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', labels: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', attr: 'Imagery © Esri, Maxar, Earthstar Geographics', maxZoom: 18 },
+    esri: { zh: '卫星影像（Esri）', en: 'Satellite (Esri)', url: ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', labels: ESRI + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', attr: 'Imagery © Esri, Maxar, Earthstar Geographics', maxZoom: 18 },
     vector: { zh: '简洁矢量（离线）', en: 'Minimal vector (offline)', url: null, attr: '', maxZoom: 10 },
   };
   const inCNZone = () => { try { return /^Asia\/(Shanghai|Urumqi|Chongqing|Chungking|Harbin|Kashgar)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone); } catch { return false; } };
-  let key = (() => { try { const v = localStorage.getItem(LS_BASEMAP); if (BASEMAPS[v]) return v; } catch { /* 忽略 */ } return inCNZone() ? 'amap' : 'carto'; })();
+  const DEFAULT = inCNZone() ? 'amap' : 'light';
+  // 以前存的 carto 已不能免费使用 → 自动改用默认底图
+  let key = (() => { try { const v = localStorage.getItem(LS_BASEMAP); if (BASEMAPS[v]) return v; } catch { /* 忽略 */ } return DEFAULT; })();
+  const failed = new Set(); let failCb = null, watch = null, fellFrom = null;
   let tileLayers = [];
   const cur = () => BASEMAPS[key];
   const tiles = () => !!cur().url;
@@ -24,22 +31,42 @@ const GEO = (() => {
 
   function apply(m) {
     tileLayers.forEach(l => m.removeLayer(l)); tileLayers = [];
+    clearTimeout(watch?.timer); watch = null;
     const b = cur();
     document.body.classList.toggle('has-tiles', !!b.url);
     document.body.classList.toggle('dim-tiles', !!b.dim);
     m.setMaxZoom(b.maxZoom);
     if (m.getZoom() > b.maxZoom) m.setZoom(b.maxZoom);
     if (!b.url) return;
-    const opt = { subdomains: b.subdomains || 'abc', maxZoom: b.maxZoom, maxNativeZoom: b.maxZoom, minNativeZoom: b.minNative || 0, attribution: b.attr, lang: isEN() ? 'en' : 'zh_cn', crossOrigin: true, detectRetina: false };
-    tileLayers.push(L.tileLayer(isDark() && b.dark ? b.dark : b.url, opt).addTo(m));
-    if (b.labels) tileLayers.push(L.tileLayer(b.labels, { ...opt, attribution: '', pane: 'labels' }).addTo(m));
+    const dark = isDark();
+    const opt = { subdomains: b.subdomains || 'abc', maxZoom: b.maxZoom, maxNativeZoom: b.maxNative || b.maxZoom, minNativeZoom: b.minNative || 0, attribution: b.attr, lang: isEN() ? 'en' : 'zh_cn', crossOrigin: true, detectRetina: false };
+    const main = L.tileLayer(dark && b.dark ? b.dark : b.url, opt).addTo(m);
+    tileLayers.push(main);
+    const lab = dark && b.labelsDark ? b.labelsDark : b.labels;
+    if (lab) tileLayers.push(L.tileLayer(lab, { ...opt, attribution: '', pane: 'labels' }).addTo(m));
+    watchTiles(main, key, m);
   }
+  // 底图加载不出来（被墙、离线、服务停用）时，本次临时换一个能用的
+  function watchTiles(layer, k, m) {
+    const w = watch = { start: 0, ok: 0, bad: 0, timer: null };
+    const fail = () => {
+      if (watch !== w || w.ok) return;
+      watch = null; failed.add(k);
+      const next = [DEFAULT, 'light', 'amap', 'street', 'osm', 'vector'].find(x => x !== k && !failed.has(x) && BASEMAPS[x]) || 'vector';
+      fellFrom ||= k; key = next; apply(m);
+      failCb && failCb(fellFrom, next);
+    };
+    layer.on('tileloadstart', () => { w.start++; if (!w.timer) w.timer = setTimeout(fail, 15000); });
+    layer.on('tileload', () => { w.ok++; clearTimeout(w.timer); });
+    layer.on('tileerror', () => { if (++w.bad >= 4) fail(); });
+  }
+  const onFail = fn => { failCb = fn; };
   function set(k, m) {
     if (!BASEMAPS[k]) return;
-    key = k; try { localStorage.setItem(LS_BASEMAP, k); } catch { /* 忽略 */ }
+    key = k; failed.delete(k); fellFrom = null; try { localStorage.setItem(LS_BASEMAP, k); } catch { /* 忽略 */ }
     if (m) apply(m);
   }
-  const SHORT = { carto: ['街道', 'Streets'], amap: ['高德', 'Amap'], osm: ['OSM', 'OSM'], esri: ['卫星', 'Satellite'], vector: ['矢量', 'Vector'] };
+  const SHORT = { light: ['浅色', 'Light'], street: ['街道', 'Streets'], amap: ['高德', 'Amap'], osm: ['OSM', 'OSM'], esri: ['卫星', 'Satellite'], vector: ['矢量', 'Vector'] };
   const options = short => Object.entries(BASEMAPS).map(([k, b]) => [k, short && SHORT[k] ? SHORT[k][isEN() ? 1 : 0] : isEN() ? b.en : b.zh]);
 
   /* ---------- GCJ-02（“火星坐标”）换算 ---------- */
@@ -229,5 +256,5 @@ const GEO = (() => {
   const a1Features = cc => (Array.isArray(a1[cc]) ? a1[cc] : []);
   const cnReady = () => !!cn;
 
-  return { BASEMAPS, options, key: () => key, set, apply, tiles, cur, toMap, fromMap, wgs2gcj, gcj2wgs, search, reverse, ensureA1, ensureCN, regionOf, a1Name, a1Key, a1Features, cnFeatures, cnReady, onData, locate };
+  return { BASEMAPS, options, key: () => key, set, apply, onFail, tiles, cur, toMap, fromMap, wgs2gcj, gcj2wgs, search, reverse, ensureA1, ensureCN, regionOf, a1Name, a1Key, a1Features, cnFeatures, cnReady, onData, locate };
 })();
