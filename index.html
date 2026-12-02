@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" translate="no">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -7,6 +7,8 @@
 <meta name="description" content="旅迹 Journey Atlas：把去过的国家、省份和城市、住过的酒店、坐过的航班和人生清单放在一张地图上。数据保存在你自己的浏览器里。">
 <meta name="theme-color" content="#0b7a86">
 <meta name="color-scheme" content="light dark">
+<!-- App 自带中英文切换，不让浏览器自动翻译（会把界面翻乱） -->
+<meta name="google" content="notranslate">
 <meta property="og:title" content="旅迹 Journey Atlas">
 <meta property="og:description" content="走过的路，想去的远方 — a private travel map in your browser.">
 <meta property="og:image" content="thumb.jpg">
@@ -24,6 +26,20 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;700&family=Outfit:wght@200;300;500;600&display=swap" media="print" onload="this.media='all'">
 </head>
 <body>
+<!-- 第一次打开：先选语言（用两种语言同时写，谁都看得懂） -->
+<div id="langGate" class="lang-gate" hidden role="dialog" aria-modal="true" aria-labelledby="langGateT">
+  <div class="lg-card">
+    <img class="lg-logo" src="icons/icon-192.png" alt="">
+    <h1 id="langGateT">旅迹 <span>Journey Atlas</span></h1>
+    <p class="lg-q">请选择语言<span>Choose your language</span></p>
+    <div class="lg-btns">
+      <button class="btn primary" data-lang-pick="zh" lang="zh-CN">中文</button>
+      <button class="btn" data-lang-pick="en" lang="en">English</button>
+    </div>
+    <p class="lg-note">以后可以随时在页面上方或「设置」里切换<span>You can switch anytime from the top of the page or in Settings</span></p>
+  </div>
+</div>
+
 <div id="lock" class="lock" hidden aria-label="封面">
   <img class="bg" id="lockImg" alt="">
   <div class="shade"></div>
@@ -67,7 +83,7 @@
         <span class="spot-tag" id="bannerTag"></span>
       </div>
     </div>
-    <div class="sync loading" id="sync"><span class="dot"></span><span id="syncText">正在连接…</span><button class="help-link" data-act="tab" data-tab="help">使用说明</button></div>
+    <div class="sync loading" id="sync"><span class="dot"></span><span id="syncText">正在连接…</span><button class="help-link lang-link" id="langBtn" data-act="lang-toggle" title="Language / 语言"></button><button class="help-link" data-act="tab" data-tab="help">使用说明</button></div>
     <nav id="tabs"></nav>
     <div id="view"></div>
   </aside>

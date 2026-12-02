@@ -2,7 +2,7 @@
 /* 旅迹 · Service Worker：离线打开、加快二次加载。
  * 网页文件：先用缓存打开，同时在后台取最新版本；发布新版本（改 VERSION）后页面会自动刷新一次；
  * 边界数据、照片：缓存优先；地图瓦片、AI、GitHub、地点搜索不经过这里。 */
-const VERSION = 'v2'; // 每次发布新版本时改一下，旧缓存会被替换
+const VERSION = 'v3'; // 每次发布新版本时改一下，旧缓存会被替换
 const SHELL = 'shell-' + VERSION, RUNTIME = 'runtime-' + VERSION;
 const PRECACHE = [ "./", "index.html", "css/app.css", "js/data.js", "js/i18n-en.js", "js/geo.js", "js/ai.js", "js/sync.js", "js/app.js", "js/main.js", "vendor/leaflet/leaflet.css", "vendor/leaflet/leaflet.js", "vendor/topojson-client.min.js", "countries.json", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "img/t/angkor.jpg", "img/t/banff.jpg", "img/t/cappadocia.jpg", "img/t/fjord.jpg", "img/t/grandcanyon.jpg", "img/t/guilin.jpg", "img/t/hokkaido.jpg", "img/t/iceland.jpg", "img/t/interlaken.jpg", "img/t/istanbul.jpg", "img/t/kanas.jpg", "img/t/kyoto.jpg", "img/t/lhasa.jpg", "img/t/lisbon.jpg", "img/t/machupicchu.jpg", "img/t/mara.jpg", "img/t/marrakech.jpg", "img/t/petra.jpg", "img/t/prague.jpg", "img/t/queenstown.jpg", "img/t/santorini.jpg", "img/t/uyuni.jpg", "img/t/yading.jpg", "img/t/yellowstone.jpg", "img/t/zhangjiajie.jpg" ];
 self.addEventListener('install', e => {

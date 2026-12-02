@@ -8,7 +8,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
   .replace(/[　-鿿＀-￯]/g, c => '&#' + c.charCodeAt(0) + ';');
 
 /* ---------- 语言 ---------- */
-let LANG = (() => { try { const v = localStorage.getItem('wanderlog.lang'); if (v === 'zh' || v === 'en') return v; } catch { /* 忽略 */ } return /^zh/i.test(navigator.language || 'zh') ? 'zh' : 'en'; })();
+// 界面语言：默认中文；第一次打开时让用户在语言选择页里选（见 chooseLang）
+let LANG = (() => { try { const v = localStorage.getItem('wanderlog.lang'); if (v === 'zh' || v === 'en') return v; } catch { /* 忽略 */ } return 'zh'; })();
 const EN_KEYS = Object.keys(EN).sort((a, b) => b.length - a.length);
 const isEN = () => LANG === 'en';
 const TL = (zh, en) => (isEN() ? en : zh);
@@ -2105,6 +2106,7 @@ const ACTIONS = {
   },
   'friend-refresh': async t => { setBusy(t, true, TL('刷新中', 'Refreshing')); const n = await refreshFriends(); setBusy(t, false); renderAll(); toast(TL(`已刷新 ${n} 位旅友`, `Refreshed ${n} friends`)); },
   'people-toggle': t => { const id = t.dataset.id; shownPeople.has(id) ? shownPeople.delete(id) : shownPeople.add(id); renderAll(); if (shownPeople.has(id)) fitAll(); },
+  'lang-toggle': () => { applyLang(isEN() ? 'zh' : 'en'); toast(TL('已切换为中文', 'Switched to English')); },
   'people-all': () => { if (shownPeople.size) shownPeople.clear(); else db.friends.forEach(p => shownPeople.add(p.id)); renderAll(); if (shownPeople.size) fitAll(); },
 };
 function saveAIForm() {
@@ -2196,7 +2198,7 @@ new MutationObserver(restyle).observe(document.documentElement, { attributes: tr
 /* =================== 语言切换 =================== */
 // 页面里固定的文字（锁屏、地图控件、弹窗外框）：记下原文，按当前语言重新翻译
 const STATIC_ROOTS = ['#lock', '#mapWrap .map-ctl', '#pickBanner', '#panel .banner-in', '#sync', '#modal .modal-head', '#bridge', '#dialog'];
-const SKIP_IDS = new Set(['lockName', 'lockWhere', 'lockDesc', 'lockCredit', 'lockTime', 'lockDate', 'bannerTag', 'syncText', 'brPrompt', 'brAnswer', 'brNote', 'dlgMsg', 'dlgTitle', 'dlgExtra', 'modalTitle', 'yearSel', 'baseSel']);
+const SKIP_IDS = new Set(['langBtn', 'lockName', 'lockWhere', 'lockDesc', 'lockCredit', 'lockTime', 'lockDate', 'bannerTag', 'syncText', 'brPrompt', 'brAnswer', 'brNote', 'dlgMsg', 'dlgTitle', 'dlgExtra', 'modalTitle', 'yearSel', 'baseSel']);
 const staticText = new Map(), staticAttr = new Map();
 function translateStatic() {
   STATIC_ROOTS.forEach(sel => $$(sel).forEach(root => {
@@ -2223,10 +2225,32 @@ function fillBaseSel() {
   sel.innerHTML = GEO.options(true).map(([k, l]) => `<option value="${k}" ${k === GEO.key() ? 'selected' : ''}>${esc(l)}</option>`).join('');
   sel.title = GEO.options().find(([k]) => k === GEO.key())?.[1] || '';
 }
+// <html lang> 和右上角的切换按钮跟随当前语言
+function setHtmlLang() {
+  document.documentElement.lang = isEN() ? 'en' : 'zh-CN';
+  const b = $('#langBtn'); if (b) { b.textContent = isEN() ? '中文' : 'English'; b.lang = isEN() ? 'zh-CN' : 'en'; }
+}
+// 第一次打开（还没选过语言）时显示语言选择页；选完才继续
+function chooseLang() {
+  let chosen = true; try { chosen = !!localStorage.getItem('wanderlog.lang'); } catch { /* 忽略 */ }
+  const gate = $('#langGate');
+  if (chosen || !gate) return Promise.resolve(LANG);
+  gate.hidden = false;
+  setTimeout(() => gate.querySelector('[data-lang-pick]')?.focus(), 50);
+  return new Promise(resolve => {
+    gate.addEventListener('click', e => {
+      const b = e.target.closest('[data-lang-pick]'); if (!b) return;
+      const v = b.dataset.langPick;
+      if (v === LANG) { try { localStorage.setItem('wanderlog.lang', v); } catch { /* 忽略 */ } } else applyLang(v);
+      gate.hidden = true; resolve(v);
+    });
+  });
+}
 function applyLang(v) {
   if (v !== 'zh' && v !== 'en') return;
   LANG = v;
   try { localStorage.setItem('wanderlog.lang', v); } catch { /* 忽略 */ }
+  setHtmlLang();
   setRegion(); translateStatic(); fillDatalists(); setSpot(spotIndex); tickClock(); setSync();
   if (map) { map.attributionControl.removeAttribution(map._attrText || ''); map._attrText = tr('边界 © Natural Earth · 照片 Wikimedia Commons'); map.attributionControl.addAttribution(map._attrText); GEO.apply(map); }
   fillBaseSel();

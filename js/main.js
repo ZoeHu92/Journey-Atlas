@@ -21,6 +21,7 @@ async function handleIncoming() {
   if (f) { shownPeople.add(f.id); currentTab = 'friends'; renderAll(); setTimeout(fitAll, 300); }
 }
 
+setHtmlLang();
 fillDatalists();
 translateStatic();
 fillBaseSel();
@@ -31,6 +32,7 @@ setSync();
 renderAll();
 setTimeout(fitAll, 400);
 (async () => {
+  await chooseLang();
   await handleIncoming();
   if (SYNC.enabled()) { await SYNC.syncNow({ quiet: true }); setTimeout(fitAll, 300); }
   if (db.friends.some(f => f.src?.startsWith('gist:'))) { refreshFriends().then(n => { if (n) renderAll(); }); }
