@@ -1,0 +1,17 @@
+{
+  "name": "旅迹 Journey Atlas",
+  "short_name": "旅迹",
+  "description": "把去过的国家、省份和城市、住过的酒店、坐过的航班和人生清单放在一张地图上。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0c1318",
+  "theme_color": "#0b7a86",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

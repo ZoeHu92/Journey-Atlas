@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>旅迹</title>
+<meta name="description" content="旅迹 Journey Atlas：把去过的国家、省份和城市、住过的酒店、坐过的航班和人生清单放在一张地图上。数据保存在你自己的浏览器里。">
+<meta name="theme-color" content="#0b7a86">
+<meta name="color-scheme" content="light dark">
+<meta property="og:title" content="旅迹 Journey Atlas">
+<meta property="og:description" content="走过的路，想去的远方 — a private travel map in your browser.">
+<meta property="og:image" content="thumb.jpg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="旅迹">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="css/app.css">
+<!-- 网络字体不阻塞加载；访问不到时使用系统字体 -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;700&family=Outfit:wght@200;300;500;600&display=swap" media="print" onload="this.media='all'">
+</head>
+<body>
+<div id="lock" class="lock" hidden aria-label="封面">
+  <img class="bg" id="lockImg" alt="">
+  <div class="shade"></div>
+  <div class="clock"><div class="time" id="lockTime">--:--</div><div class="date" id="lockDate"></div></div>
+  <div class="info" id="lockInfo">
+    <div class="eb">今 日 目 的 地</div>
+    <h2 id="lockName"></h2>
+    <div class="where" id="lockWhere"></div>
+    <p id="lockDesc"></p>
+    <div class="row">
+      <button class="btn primary" data-act="lock-like">喜欢，加入人生清单</button>
+      <button class="btn" data-act="lock-next">换一张</button>
+    </div>
+    <div class="credit" id="lockCredit"></div>
+  </div>
+  <button class="enter" data-act="lock-enter"><span class="chev">︿</span>进入我的地图</button>
+</div>
+
+<div id="app">
+  <div id="mapWrap">
+    <div id="map"></div>
+    <div class="map-ctl">
+      <label><input type="checkbox" data-layer="places" checked><i style="background:var(--place)"></i>足迹</label>
+      <label><input type="checkbox" data-layer="hotels" checked><i style="background:var(--hotel);border-radius:3px"></i>酒店</label>
+      <label><input type="checkbox" data-layer="flights" checked><i style="background:var(--flight);height:3px;border-radius:2px"></i>航线</label>
+      <label><input type="checkbox" data-layer="plans" checked><i style="background:var(--plan)"></i>计划</label>
+      <label><input type="checkbox" data-layer="countries" checked><i style="background:var(--visited);opacity:.6;border-radius:2px"></i>国家</label>
+      <label><input type="checkbox" data-layer="regions" checked><i style="background:var(--visited);border-radius:2px"></i>省市</label>
+      <select id="yearSel" aria-label="按年份筛选"></select>
+      <select id="baseSel" data-basemap aria-label="底图"></select>
+      <button class="btn sm" data-act="fit">全部</button>
+    </div>
+    <div id="pickBanner" class="pick-banner" hidden>点击地图选择位置 <button class="btn sm" data-act="pick-cancel">取消</button></div>
+  </div>
+
+  <aside id="panel">
+    <div class="banner-photo" data-act="lock-open" title="查看今日目的地">
+      <img id="bannerImg" alt="">
+      <div class="banner-in">
+        <div><div class="brand">旅迹</div><div class="brand-sub">走过的路，想去的远方</div></div>
+        <span class="spot-tag" id="bannerTag"></span>
+      </div>
+    </div>
+    <div class="sync loading" id="sync"><span class="dot"></span><span id="syncText">正在连接…</span><button class="help-link" data-act="tab" data-tab="help">使用说明</button></div>
+    <nav id="tabs"></nav>
+    <div id="view"></div>
+  </aside>
+</div>
+
+<div id="modal" class="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true">
+    <div class="modal-head"><h3 id="modalTitle"></h3><button class="icon-btn" data-act="close-modal" aria-label="关闭">✕</button></div>
+    <form id="modalForm" autocomplete="off"></form>
+  </div>
+</div>
+<div id="dialog" class="modal" hidden>
+  <div class="modal-card" role="alertdialog" aria-modal="true" style="width:min(440px,100%)">
+    <div class="modal-head"><h3 id="dlgTitle">请确认</h3></div>
+    <div class="dlg-body"><p id="dlgMsg"></p><div id="dlgExtra"></div>
+      <div class="row" style="justify-content:flex-end"><button class="btn" id="dlgNo">取消</button><button class="btn primary" id="dlgYes">确定</button></div></div>
+  </div>
+</div>
+<div id="bridge" class="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true">
+    <div class="modal-head"><h3>用其他 AI 识别</h3><button class="icon-btn" data-act="bridge-close" aria-label="关闭">✕</button></div>
+    <div class="dlg-body">
+      <p class="step">① 复制提示词，发给你常用的 AI</p>
+      <p class="muted small" id="brNote"></p>
+      <textarea id="brPrompt" rows="5" readonly aria-label="提示词"></textarea>
+      <div class="ai-links"><button class="btn sm primary" data-act="bridge-copy">复制提示词</button>
+        <a class="btn sm" href="https://chatgpt.com" target="_blank" rel="noopener">ChatGPT ↗</a>
+        <a class="btn sm" href="https://www.doubao.com/chat/" target="_blank" rel="noopener">豆包 ↗</a>
+        <a class="btn sm" href="https://chat.deepseek.com" target="_blank" rel="noopener">DeepSeek ↗</a>
+        <a class="btn sm" href="https://www.kimi.com" target="_blank" rel="noopener">Kimi ↗</a>
+        <a class="btn sm" href="https://www.tongyi.com" target="_blank" rel="noopener">通义 ↗</a>
+        <a class="btn sm" href="https://yuanbao.tencent.com" target="_blank" rel="noopener">元宝 ↗</a>
+        <a class="btn sm" href="https://gemini.google.com" target="_blank" rel="noopener">Gemini ↗</a></div>
+      <p class="step">② 把 AI 的完整回答粘贴到这里</p>
+      <textarea id="brAnswer" rows="6" placeholder="粘贴 AI 的回答（包含 { … } 的那段 JSON 即可）" aria-label="AI 的回答"></textarea>
+      <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="bridge-close">取消</button><button class="btn primary" data-act="bridge-go">导入回答</button></div>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast" hidden></div>
+
+<datalist id="dl-airports"></datalist>
+<datalist id="dl-airlines"></datalist>
+<datalist id="dl-platforms"></datalist>
+<datalist id="dl-programs"></datalist>
+<datalist id="dl-tiers"></datalist>
+<datalist id="dl-models"></datalist>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="vendor/topojson-client.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/i18n-en.js"></script>
+<script src="js/geo.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/app.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
